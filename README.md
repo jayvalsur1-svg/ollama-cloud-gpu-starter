@@ -2,6 +2,8 @@
 
 **A practical tutorial by Jay Valsur** — Google Colab T4, configurable models, optional secure ngrok access, and a LangChain document Q&A demo.
 
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/jayvalsur1-svg/ollama-cloud-gpu-starter/blob/main/notebooks/01_colab_t4.ipynb)
+
 ## Choose your setup
 
 | Mode | Where the model runs | Where the client runs | ngrok? |
@@ -16,7 +18,7 @@ Managed Colab is for interactive notebook work; its FAQ restricts remote proxies
 
 1. Visit https://colab.research.google.com/ and upload `notebooks/01_colab_t4.ipynb` (File > Upload notebook).
 2. Runtime > Change runtime type > T4 GPU, if available.
-3. Run cells in order. Change `MODEL_NAME` to an Ollama library tag to switch models. See `MODELS.md`.
+3. Run cells in order. Change `MODEL_NAME` to an Ollama library tag to switch models. See [Model selection](#model-selection).
 4. Verify offload with `ollama ps` and `nvidia-smi`. Run the chat and LangChain Q&A cells. Optional embedding example included.
 5. Run the cleanup cell when finished, then disconnect the runtime.
 
@@ -55,6 +57,17 @@ The client uses the local `http://127.0.0.1:11434/v1` endpoint. The first reques
 
 No model or Python application runs inside ngrok itself. ngrok's agent runs on the GPU host and forwards HTTPS traffic to a local service. Your PC needs only the public URL, model name and gateway API key.
 
+### Credentials and connectivity
+
+Create your ngrok account, complete any required account verification, and copy your authtoken from the dashboard. `pyngrok` installs/manages the ngrok agent automatically. No separate CLI installation is necessary.
+
+| Item | Purpose | Secret? |
+|---|---|---|
+| ngrok account authtoken | Authorizes the agent to create a tunnel | Yes; GPU host only |
+| Gateway API key | Authorizes inference requests | Yes; GPU host and trusted client |
+| HTTPS URL | Address of the API | Not a substitute for authentication |
+| Model name | Selects the loaded model | No |
+
 ### Run on the GPU host
 
 ```bash
@@ -89,13 +102,31 @@ llm = ChatOpenAI(model="qwen3.5:9b",
 print(llm.invoke("Explain RAG in two sentences.").content)
 ```
 
-Press Ctrl+C on the GPU host to close the tunnel and stop the Ollama process started by this script. A pre-existing Ollama server is not stopped. Run without `--tunnel` for a loopback-only gateway test.
+Press Ctrl+C on the GPU host to close the tunnel and stop the Ollama process started by this script. Confirm the tunnel has closed in your ngrok dashboard if needed. A pre-existing Ollama server is not stopped. Run without `--tunnel` for a loopback-only gateway test.
 
 ### Why port 8000 rather than 11434?
 
 `PC -> HTTPS ngrok -> 127.0.0.1:8000 (Bearer API key) -> 127.0.0.1:11434 (Ollama)`
 
-Ollama has management endpoints for operations such as pulling and deleting models. The gateway exposes only authenticated model listing and non-streaming chat completions for one selected model. It limits body size, output tokens and concurrent requests. This is a learning demo, not production infrastructure: add rate limiting, cost controls, monitoring, network hardening and stronger identity management for a real service. The ngrok agent may inspect requests by default; do not use confidential data, and review inspection/retention settings before remote use.
+Ollama has management endpoints for operations such as pulling and deleting models. Authentication uses the gateway's Bearer API key, not an ngrok paid authentication feature. Never expose raw Ollama without access controls. The gateway exposes only authenticated model listing and non-streaming chat completions for one selected model. It limits body size, output tokens and concurrent requests. This is a learning demo, not production infrastructure: add rate limiting, cost controls, monitoring, network hardening and stronger identity management for a real service. The ngrok agent may inspect requests by default; do not use confidential data, and review inspection/retention settings before remote use.
+
+## Model selection
+
+Set `MODEL_NAME` in the notebook or `--model` on the server/client. Start with a small model, then increase size if GPU memory allows. Tags and availability may change: check https://ollama.com/library.
+
+| Example tag | Typical use |
+|---|---|
+| `qwen3.5:9b` | General chat, coding experiments, supported multimodal/tool tasks |
+| `qwen3.5:4b` | Smaller general-purpose chat model |
+| `llama3.1:8b` | Text generation |
+| `llama3.2:3b` | Lightweight text chat |
+| `gemma3:4b` | Text and supported vision tasks |
+| `deepseek-r1:7b` | Reasoning experiments |
+| `mistral:7b` | Text generation |
+| `phi4-mini` | Smaller general-purpose model |
+| `nomic-embed-text` | Embeddings only; use `/api/embed`, not chat |
+
+An NVIDIA T4 has nominal 16 GB VRAM. Actual available memory, quantization and context affect fit; full GPU offload is not guaranteed. Check `ollama ps`, `/api/ps` and `nvidia-smi`. Start at 4096 context tokens or reduce if needed. Model sizes are not GPU-memory guarantees. Avoid cloud-only or hardware-incompatible tags for this tutorial. Different model licenses and capabilities apply. Vision, tool calling and structured outputs need model-specific support and tests; the included demo is text Q&A only.
 
 ## Troubleshooting
 
@@ -107,12 +138,10 @@ Ollama has management endpoints for operations such as pulling and deleting mode
 - 429: the demo gateway handles one generation at a time; retry after it finishes.
 - 502: verify Ollama status and model availability. Large models may require more time or memory.
 - Tunnel URL changes: copy the current URL after each new tunnel if the domain is not reserved.
-- Different capabilities: not every model can do vision, tool calling, structured outputs, or embeddings. See `MODELS.md`.
+- Different capabilities: not every model can do vision, tool calling, structured outputs, or embeddings. See [Model selection](#model-selection).
 
 ## Files and checks
 
-- `LINKEDIN_POST.md`: copy-ready post; replace repository placeholder before publishing.
-- `NGROK_GUIDE.md`: separate walkthrough and explanation of credentials.
 - `notebooks/01_colab_t4.ipynb`: self-contained interactive tutorial.
 - `server/ollama_runtime.py`: reusable runtime and model helpers.
 - `server/remote_server.py`: authenticated gateway and optional ngrok integration.
