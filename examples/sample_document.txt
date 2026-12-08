@@ -1,0 +1,9 @@
+Retrieval augmented generation (RAG) combines information retrieval with language model generation. A retrieval system selects relevant passages from a knowledge source and provides them to the model as context for answering a question.
+
+Ollama runs supported language models on a computer or GPU host. Its HTTP API supports local inference and a subset of the OpenAI-compatible API, allowing existing client libraries to connect to it.
+
+LangGraph is a framework for orchestrating stateful agent workflows through nodes, edges, and shared state. It can coordinate retrieval, generation, review, and tool use in a larger application.
+
+GPU memory requirements depend on model size, quantization, context length, and runtime overhead. A model that fits on disk may still require additional memory for inference.
+
+ngrok creates a network tunnel to an existing service. It does not host the model or provide GPU computation. An exposed API should require authentication and restrict the operations it allows.
